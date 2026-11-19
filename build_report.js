@@ -99,9 +99,9 @@ function topRow(slide, n, tag, dark) {
   pill(s, "REPORTE MENSUAL · " + MES, { x: 60, y: 150, w: 520, h: 48, size: 20, color: WHITE, line: WHITE, lt: 82 });
   text(s, D.cliente, { x: 60, y: 218, w: 960, h: 44, size: 34, bold: true, color: WHITE, valign: "middle" });
 
-  text(s, "POR CADA $1 QUE HAS PAGADO A GW LOYALTY", { x: 60, y: 292, w: 960, h: 34, size: 26, font: FM, color: MUTED_DARK, valign: "middle", cs: 1.3 });
-  text(s, "$" + Math.round(D.roi_rep), { x: 60, y: 336, w: 430, h: 210, size: 170, bold: true, color: MINT, valign: "middle", cs: -4 });
-  text(s, "gastaron tus clientes que regresaron", { x: 500, y: 372, w: 520, h: 140, size: 40, color: WHITE, valign: "middle", lh: 1.1 });
+ text(s, "RETORNO A LA INVERSIÓN DE LEALTAD", { x: 60, y: 292, w: 960, h: 34, size: 26, font: FM, color: MUTED_DARK, valign: "middle", cs: 1.3 });
+text(s, Math.round(D.roi_rep) + "x", { x: 60, y: 336, w: 430, h: 210, size: 170, bold: true, color: MINT, valign: "middle", cs: -4 });
+text(s, "Generaste " + Math.round(D.roi_rep) + "x con ingresos de clientes leales", { x: 500, y: 372, w: 520, h: 140, size: 40, color: WHITE, valign: "middle", lh: 1.1 });
 
   const tiles = [
     ["CLIENTES REGISTRADOS", D.clientes.toLocaleString("en-US"), "▲ +" + D.nuevos + " este mes"],
@@ -161,9 +161,9 @@ function topRow(slide, n, tag, dark) {
 
   // ROI acumulado (barras con rectángulos nativos)
   box(s, { x: 60, y: 1030, w: 960, h: 170, radius: 30, fill: WHITE, line: INK, lt: 90, name: "card-roi" });
-  text(s, "CLIENTES QUE REGRESARON", { x: 90, y: 1052, w: 400, h: 26, size: 20, font: FM, color: GREY, cs: 1.0 });
-  text(s, "$" + Math.round(D.roi_rep), { x: 90, y: 1078, w: 250, h: 84, size: 66, bold: true, color: FOREST, valign: "middle", cs: -2 });
-  text(s, "por cada $1 que has pagado", { x: 90, y: 1160, w: 420, h: 30, size: 24, color: GREY, valign: "middle" });
+  text(s, "RETORNO A LA INVERSIÓN DE LEALTAD", { x: 90, y: 1052, w: 560, h: 26, size: 19, font: FM, color: GREY, cs: 1.0 });
+text(s, Math.round(D.roi_rep) + "x", { x: 90, y: 1078, w: 250, h: 84, size: 66, bold: true, color: FOREST, valign: "middle", cs: -2 });
+text(s, "con ingresos de clientes leales", { x: 90, y: 1160, w: 420, h: 30, size: 24, color: GREY, valign: "middle" });
   const vals = Object.values(D.rep_mes), months = Object.keys(D.rep_mes).map((k) => ["E","F","M","A","M","J","J","A","S","O","N","D"][parseInt(k.slice(5), 10) - 1]);
   vals.forEach((v, i) => {
     const h = Math.round((v / Math.max(...vals)) * 92), x = 600 + i * 66, base = 1140;

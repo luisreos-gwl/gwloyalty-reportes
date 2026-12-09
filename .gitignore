@@ -1,0 +1,9 @@
+*.xlsx
+*.xls
+*.pptx
+*.pdf
+rfm_*.json
+copy_*.json
+plan_rfm_*.md
+m_*.json
+ops*.json

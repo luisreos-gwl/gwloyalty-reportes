@@ -92,7 +92,7 @@ Guárdalo en el Proyecto si hay uno conectado (`project_write`, ruta `claude/rfm
 - 4–6 líneas: retención (cohorte), en cuántos días regresan, grupos urgentes con conteo, tarjetas sin estrenar, alertas candidatas y `warnings`.
 - Los mensajes por grupo en una tabla (grupo · clientes hoy · mensaje), incluidos los de reseña y referidos; marca los que esperan una decisión del dueño.
 - Ajustes sugeridos a la tarjeta (`sugerencias_config`) en una lista corta, para platicarlos con el dueño aunque no vayan en las láminas.
-- Mensaje de WhatsApp sugerido para el dueño: "Hola [Nombre] 👋 Te comparto la propuesta para reactivar a tus clientes con mensajes automáticos. Lo más importante: [frase clave]. Si te late, contéstame con tu sí y las dos decisiones de la última lámina, y nosotros lo dejamos funcionando."
+- Mensaje de WhatsApp sugerido para el dueño: "Hola [Nombre] 👋 Te comparto la propuesta para reactivar a tus clientes con mensajes automáticos. Lo más importante: [frase clave]. Si te late, contéstame con tu sí y tus respuestas a las decisiones de la última lámina, y nosotros lo dejamos funcionando."
 - Recordatorio: cuando el dueño apruebe, aplicar los rangos a mano en Boomerang (Ajustes → RFM) y luego correr `activar-automatizaciones-gwl` con el plan. Los rangos van primero; si se activan mensajes antes, al reacomodarse los grupos le llega mensaje a todos.
 - Supuestos (si los hubo).
 

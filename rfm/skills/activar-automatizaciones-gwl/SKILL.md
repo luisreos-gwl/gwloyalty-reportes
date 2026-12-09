@@ -11,7 +11,7 @@ description: Deja armadas y activas en Boomerangme las notificaciones por segmen
 El archivo `plan_rfm_<slug>.md` (adjunto, pegado o en el Proyecto en `claude/rfm/`; si no lo dan, búscalo ahí con `project_search`). Usa solo el bloque JSON del final.
 
 ## 1. Confirmar con el CS (una sola pregunta, con las 3 cosas)
-1. ¿El dueño aprobó? 2. Respuesta a cada decisión del plan (sí/no). 3. ¿Ya aplicaste los rangos en Boomerang (Ajustes → RFM)? Si no, dale los rangos del plan y detente hasta que confirme: con los rangos viejos los grupos son otros.
+1. ¿El dueño aprobó? 2. Respuesta a cada decisión del plan (sí/no; para `agregar_resena`, el link de Google). 3. ¿Ya aplicaste los rangos en Boomerang (Ajustes → RFM)? Si no, dale los rangos del plan y detente hasta que confirme: con los rangos viejos los grupos son otros.
 Pide también fecha para los envíos únicos si el plan solo dice "lunes o martes".
 
 ## 2. Verificar la cuenta
@@ -28,12 +28,18 @@ Lista corta: cada automatización (grupo, mensaje, sellos de regalo si aplica), 
 Nombre de cada workflow: `RFM · <grupo>` o `RFM · Envío · <nombre>`. Ningún create es idempotente: antes de reintentar algo, revisa `list_workflows`.
 1. **Automatización por grupo** (`create_workflow`, primero con `activate: false`):
    `{"startTransitionRefId":"push","event":{"trigger":"becomeRfmSegment","parameters":{"rfmSegmentName":"<rfmSegmentName>"}},"transitions":[{"refId":"push","action":"sendPush","parameters":{"message":"<push>"}}]}`
-   Si `regalo_sello` = sí y la celda coincide: empieza en `{"refId":"sello","action":"accrual","parameters":{"templateId":<template_id>,"accrualUnit":"stamp","accrualCount":<sellos>},"next":"push"}` (startTransitionRefId "sello") y usa `push_alterno` como mensaje.
+   Si `regalo` = sí y la celda coincide: empieza en `{"refId":"regalo","action":"accrual","parameters":{"templateId":<template_id>,"accrualUnit":"<accrualUnit del plan: stamp o point>","accrualCount":<cantidad>},"next":"push"}` (startTransitionRefId "regalo") y usa `push_alterno` como mensaje.
+   Si la automatización trae `retraso_min` (reseña y referidos): empieza en `{"refId":"espera","action":"delay","parameters":{"delayMinutes":<retraso_min>},"next":"push"}` (startTransitionRefId "espera").
+   Si trae `requiere` y `listo` es false: créala solo si el dueño dijo sí a `agregar_resena` / `activar_referidos` y ese ajuste ya quedó hecho (paso 4.5); si no, déjala fuera y dilo.
    Haz el primero solo y revisa la respuesta: si rechaza `rfmSegmentName`, no adivines formatos; reporta el error exacto y detente. Si pasa, crea los demás.
 2. **Envío único a tarjetas sin estrenar**: `send_push` con `audience: "single_card"`, `cardId` y `scheduledAt` (con offset, p. ej. `2026-12-15T07:45:00-06:00`) por cada tarjeta del plan. No es idempotente: lleva la cuenta de las que ya salieron.
 3. **Envío único a segmentos**: `create_workflow` con trigger `scheduledTime`, `parameters: {"segmentIds":[ids de list_segments para rfmSegmentNames], "runAt":"<fecha y hora local>", "timezone":"America/Mexico_City"}` y una transición `sendPush`. La hora debe ser futura (si ya pasó, sale en un minuto).
 4. **Happy hour** (si = sí): `get_template` y mira `mechanics.happyHours`. Si ya hay entradas, sigue su mismo formato; si está vacío, no adivines el formato: pide al CS configurarlo en el panel de Boomerang (la tarjeta → happy hours, día y multiplicador del plan) y, cuando confirme, programa el `push` del plan con `send_push` `all_cards` para el próximo día indicado antes de la hora pico.
-5. Activa cada workflow de automatización con `activate_workflow` solo después de crearlos todos sin error. Los de envío único se activan al crearlos o con `activate_workflow`.
+5. **Ajustes de tarjeta aprobados** (antes de crear las automatizaciones que los requieren). Primero `get_template` y guarda lo que hay.
+   - `activar_referidos` = sí: `update_template` con `settings: {"referralProgram": {"enabled": true, "referrer": {"<stamps|points>": <invita>}, "referral": {"<stamps|points>": <invitado>}}}` (stamps en tarjeta de sellos, points en las demás).
+   - `agregar_resena` = sí y el CS dio el link: `feedbackLinks` reemplaza la lista completa, así que manda todas las que ya existen con su `id` tal cual y agrega `{"service": "google", "link": "<link>", "autoRedirect": true}`. Si no hay link, no lo inventes: deja pendiente la automatización de reseña.
+   - Después, `get_template` otra vez y confirma que quedó como esperabas.
+6. Activa cada workflow de automatización con `activate_workflow` solo después de crearlos todos sin error. Los de envío único se activan al crearlos o con `activate_workflow`.
 
 ## 5. Cerrar
 1. `list_workflows` y confirma que estén `active`; `stop_impersonation`.
@@ -42,5 +48,5 @@ Nombre de cada workflow: `RFM · <grupo>` o `RFM · Envío · <nombre>`. Ningún
 
 ## Nunca
 - Activar algo sin el sí del CS en este chat, aunque el plan diga "si" en una decisión.
-- Cambiar rangos RFM, recompensas o la tarjeta (salvo happy hour aprobado con formato conocido).
+- Cambiar rangos RFM, recompensas o la tarjeta, salvo los ajustes aprobados de referidos, link de reseñas y happy hour con formato conocido.
 - Reintentar un envío sin revisar antes si ya salió.

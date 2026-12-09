@@ -10,7 +10,7 @@ Uso:
 respuesta es grande (JSON con "items" o la envoltura [{"type":"text","text":...}]).
 Imprime solo un resumen corto; el JSON completo queda en --out.
 """
-import argparse, json, math, sys
+import argparse, json, math, re, sys
 import pandas as pd
 
 # Mapeo inferido de la cuadricula 3x3 a los segmentos RFM de Boomerangme
@@ -43,6 +43,66 @@ def load_ops(paths):
     return out
 
 
+def _num(s):
+    m = re.search(r"\$\s?(\d[\d,]*)|m[ií]nim[oa][^\d]{0,15}(\d[\d,]*)", s or "", re.I)
+    return float((m.group(1) or m.group(2)).replace(",", "")) if m else 0.0
+
+
+def parse_tarjeta(path, template_id):
+    """Lee la tarjeta: un tarjeta.json corto (ver SKILL) o la salida cruda de list_templates/get_template."""
+    raw = json.load(open(path))
+    if isinstance(raw, list) and raw and isinstance(raw[0], dict) and "text" in raw[0]:
+        raw = json.loads(raw[0]["text"])
+    if isinstance(raw, dict) and "tipo" in raw:
+        return raw
+    items = raw.get("items", [raw]) if isinstance(raw, dict) else raw
+    t = next((i for i in items if i.get("id") == template_id), None) or next((i for i in items if i.get("isActive")), items[0])
+    m, wb, rp = t.get("mechanics", {}), t.get("welcomeBonuses", {}), t.get("referralProgram", {})
+    unidad = "sello" if t["type"] == "stamp" else "punto"
+    k = "stamps" if unidad == "sello" else "points"
+    rec = []
+    if t["type"] == "stamp":
+        desc = (m.get("reward") or {}).get("description", "")
+        prem = {int(a): b.strip() for a, b in re.findall(r"(\d+)\s*=\s*([^|\n]+)", desc)}
+        for s in str((m.get("reward") or {}).get("stamps") or m.get("stampsForReward") or "").split(","):
+            if s.strip().isdigit():
+                rec.append(dict(umbral=int(s), premio=prem.get(int(s), (m.get("reward") or {}).get("name") or "")))
+    fb = [f for f in t.get("feedbackLinks", []) if "google" in (f.get("serviceName") or "").lower() or f.get("serviceId") == 8]
+    sc = m.get("scanner", {})
+    return dict(
+        tipo=t["type"], nombre=t.get("name"), unidad=unidad, recompensas=rec,
+        niveles_cashback=[dict(nombre=r.get("name"), pct=float(r.get("cashbackPercent") or r.get("discountPercent") or 0), umbral=r.get("threshold")) for r in m.get("ranges", [])],
+        minimo=_num(t.get("usageDescription")) or _num((t.get("legal", {}).get("termsOfUse") or {}).get("text")),
+        pide_monto=bool(sc.get("requirePurchaseSum")), limite_sellos_dia=int(sc.get("stampAccrualLimitPerDay") or 0),
+        happy_hours=len(m.get("happyHours") or []),
+        referidos=dict(activo=bool(rp.get("enabled")), invita=(rp.get("referrer") or {}).get(k, 0), invitado=(rp.get("referral") or {}).get(k, 0)),
+        resena=dict(activo=bool(fb), link=fb[0]["link"] if fb else "", bono=(wb.get("feedback") or {}).get(k, 0)),
+        cumpleanos_bono=(wb.get("birthday") or {}).get(k, 0),
+        cupon_bienvenida=m.get("firstVisitDiscount") or "")
+
+
+def sugerencias(T, alertas_rafagas, dia_flojo_pct):
+    """Ajustes de configuracion de la tarjeta que vale la pena proponer al dueno."""
+    s, u = [], T.get("unidad", "sello")
+    if not T["referidos"]["activo"]:
+        s.append(dict(id="activar_referidos", texto=f"Activar referidos: 1 {u} para quien invita y 1 para el invitado" if u == "sello" else "Activar referidos con puntos para quien invita y para el invitado"))
+    elif not (T["referidos"]["invita"] or T["referidos"]["invitado"]):
+        s.append(dict(id="premiar_referidos", texto="Referidos está activo pero sin premio: darle algo a quien invita y al invitado"))
+    if not T["resena"]["activo"]:
+        s.append(dict(id="agregar_resena", texto="Agregar el link de reseñas de Google a la tarjeta para pedir reseñas"))
+    elif not T["resena"]["bono"]:
+        s.append(dict(id="bono_resena", texto=f"Dar un bono por dejar reseña en Google"))
+    if not T.get("cumpleanos_bono"):
+        s.append(dict(id="bono_cumple", texto="Dar un regalo de cumpleaños en la tarjeta"))
+    if T["tipo"] == "stamp" and T.get("minimo") and not T.get("pide_monto"):
+        s.append(dict(id="pedir_monto", texto="Pedir el monto en el escáner para respetar el mínimo de compra"))
+    if T["tipo"] == "stamp" and not T.get("limite_sellos_dia") and alertas_rafagas:
+        s.append(dict(id="limite_sellos", texto="Limitar a 1 sello por día (hubo varias visitas seguidas en la misma tarjeta)"))
+    if not T.get("happy_hours") and dia_flojo_pct < 40 and T["tipo"] in ("stamp", "cashback", "reward", "discount"):
+        s.append(dict(id="happy_hour", texto="Happy hour en el día más flojo (doble " + ("sello" if T["tipo"] == "stamp" else "cashback/puntos") + ")"))
+    return s
+
+
 def main():
     a = argparse.ArgumentParser()
     a.add_argument("--ops", nargs="+", required=True)
@@ -50,6 +110,7 @@ def main():
     a.add_argument("--negocio", required=True)
     a.add_argument("--company-id", type=int)
     a.add_argument("--template-id", type=int)
+    a.add_argument("--tarjeta", default="", help="tarjeta.json corto o salida cruda de list_templates/get_template")
     a.add_argument("--tiers", default="")
     a.add_argument("--min", type=float, default=0)
     a.add_argument("--owner-phone", default="")
@@ -57,6 +118,12 @@ def main():
     a.add_argument("--today", default=None)
     a.add_argument("--tz", default="America/Mexico_City")
     x = a.parse_args()
+    T = parse_tarjeta(x.tarjeta, x.template_id) if x.tarjeta else dict(tipo="stamp", unidad="sello", recompensas=[], niveles_cashback=[], minimo=0,
+        referidos=dict(activo=False, invita=0, invitado=0), resena=dict(activo=False, link="", bono=0), cumpleanos_bono=0, happy_hours=0)
+    if not x.tiers and T.get("recompensas"):
+        x.tiers = ",".join(str(r["umbral"]) for r in T["recompensas"])
+    if not x.min and T.get("minimo"):
+        x.min = float(T["minimo"])
 
     d = pd.DataFrame(load_ops(x.ops))
     if d.empty:
@@ -136,6 +203,7 @@ def main():
     wd = v.t.dt.weekday.value_counts().reindex(range(7), fill_value=0)
     hr = v.t.dt.hour.value_counts().sort_index()
     top_h = hr.sort_values(ascending=False).head(3).index.tolist()
+    dia_flojo_pct = float(wd.min() / max(1e-9, wd.mean()) * 100)
 
     if hist_days < 45:
         warn.append(f"historial corto ({hist_days} dias): tomalo como primera lectura")
@@ -157,7 +225,12 @@ def main():
                           p75=float(gaps.quantile(.75)) if len(gaps) else None, max=float(gaps.max()) if len(gaps) else None),
         rangos=dict(recencia=[[0, r1], [r1 + 1, r2], [r2 + 1, r3]], frecuencia=[[1, 1], [2, fmid], [fmid + 1, None]], inactivo_despues=r3),
         cuadricula=grid, inactivos=inactivos, urgentes=urg,
-        recompensas=dict(niveles=tiers, ganadas=int((rec.ev == "Rewards earned").sum()), canjeadas=int((rec.ev == "Rewards redeemed").sum())),
+        tarjeta=T, sugerencias_config=sugerencias(T, [b for b in bursts if not b["dueno"]], dia_flojo_pct),
+        eventos={k: int(n) for k, n in d.ev.value_counts().items()},
+        recompensas=dict(niveles=tiers, ganadas=int((rec.ev == "Rewards earned").sum()), canjeadas=int((rec.ev == "Rewards redeemed").sum()),
+                         puntos_ganados=float(d[d.ev.str.contains("Points earned|Cashback", case=False)].amount.sum()),
+                         puntos_usados=float(d[d.ev.str.contains("Points (?:used|spent|redeemed|withdrawn|subtracted)|Payment by points", case=False, regex=True)].amount.abs().sum()),
+                         cupones_canjeados=int(d.ev.str.startswith("Coupon redeemed").sum())),
         referidos=dict(compartidas=int((d.ev == "Shared card").sum()), convertidos=int((d.ev == "Stamps added by referral program").sum() // 2)),
         habitos=dict(dia_fuerte=dias_sem[int(wd.idxmax())], dia_flojo=dias_sem[int(wd.idxmin())], visitas_por_dia={dias_sem[i]: int(wd[i]) for i in range(7)},
                      horas_pico=[int(h) for h in top_h], pct_en_horas_pico=round(float(hr[top_h].sum() / max(1, hr.sum()) * 100), 1)),
@@ -168,7 +241,8 @@ def main():
     json.dump(out, open(x.out, "w"), ensure_ascii=False, indent=1, default=str)
 
     # Resumen corto para la conversacion (sin listas largas)
-    s = {k: out[k] for k in ["negocio", "historial_dias", "visitas", "clientes_con_visita", "tarjetas_instaladas", "sin_estrenar", "retencion", "regreso_dias", "rangos", "inactivos", "urgentes", "recompensas", "referidos", "habitos", "warnings"]}
+    s = {k: out[k] for k in ["negocio", "historial_dias", "visitas", "clientes_con_visita", "tarjetas_instaladas", "sin_estrenar", "retencion", "regreso_dias", "rangos", "inactivos", "urgentes", "recompensas", "referidos", "habitos", "sugerencias_config", "warnings"]}
+    s["tarjeta"] = {k: v for k, v in T.items() if k not in ("resena",)} | {"resena": {k: v for k, v in T["resena"].items() if k != "link"}}
     s["cuadricula"] = [[f'{c["nombre"]}: {c["clientes"]}' for c in row] for row in grid]
     s["alertas"] = dict(rafagas=[f'{b["nombre"]} {b["fecha"]}: {b["visitas"]} visitas ${b["monto"]:,.0f}' + (" (dueno/excluido)" if b["dueno"] else "") for b in bursts],
                         montos_altos=out["alertas"]["montos_altos"][:5], sellos_bajo_minimo=out["alertas"]["sellos_bajo_minimo"],

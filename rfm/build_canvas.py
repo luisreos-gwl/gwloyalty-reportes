@@ -156,7 +156,7 @@ s2 = HEAD.format(title="Tus clientes hoy") + ROOT.format(bg=CREAM, fg=INK) + f""
 """ + TAIL
 
 # ---------------- Lamina 3 ----------------
-n_aut = len([k for k, v in C.get("segmentos", {}).items() if v])
+n_aut = len([k for k, v in C.get("segmentos", {}).items() if v]) + len([k for k, v in C.get("extras", {}).items() if v])
 env = C.get("envios", {})
 aud = []
 if A["sin_estrenar"] and env.get("sin_estrenar"):
@@ -184,9 +184,11 @@ if ex_msg:
           f'<div style="{LABEL}; color: {MUTED}">EJEMPLO · {e(cells[ex_key]["nombre"].upper())}</div>'
           f'<div style="margin-top: 10px; font-size: 28px; line-height: 1.35; color: #FFFFFF">“{e(ex_msg)}”</div></div>')
 dec = ""
-ds = [x for x in C.get("decisiones", []) if x.get("pregunta")][:2]
+ds = [x for x in C.get("decisiones", []) if x.get("pregunta")][:3]
+if len(ds) == 3:
+    ex = ""
 if ds:
-    dec = f'<div style="margin-top: 24px; {LABEL}; color: {GREY}">{"DOS DECISIONES TUYAS" if len(ds) == 2 else "UNA DECISIÓN TUYA"}</div><div style="display: flex; flex-direction: column; gap: 16px; margin-top: 14px">'
+    dec = f'<div style="margin-top: 24px; {LABEL}; color: {GREY}">{["UNA DECISIÓN TUYA", "DOS DECISIONES TUYAS", "TRES DECISIONES TUYAS"][len(ds) - 1]}</div><div style="display: flex; flex-direction: column; gap: 16px; margin-top: 14px">'
     for x in ds:
         dec += (f'<div style="background: {CREAM}; border: 1px solid rgba(18,29,31,0.10); border-radius: 30px; padding: 20px 28px; display: flex; align-items: center; gap: 24px">'
                 f'<div style="flex: 1; min-width: 0; font-size: 24px; line-height: 1.3; font-weight: 500">{e(x["pregunta"])}</div>'

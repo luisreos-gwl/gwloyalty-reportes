@@ -103,9 +103,75 @@ def sugerencias(T, alertas_rafagas, dia_flojo_pct):
     return s
 
 
+def load_excel(path, tz):
+    """Excel de transacciones del Agency View -> mismas columnas que las operaciones del MCP."""
+    e = pd.read_excel(path)
+    col = {c.strip().lower(): c for c in e.columns}
+    def pick(*names, contains=None):
+        for n in names:
+            if n in col:
+                return col[n]
+        if contains:
+            for k, c in col.items():
+                if all(w in k for w in contains):
+                    return c
+        return None
+    need = {"Created at": pick("created at"), "Operation": pick("operation"), "Phone": pick("phone")}
+    falta = [k for k, v in need.items() if v is None]
+    if falta:
+        sys.exit(f"El Excel no trae las columnas {falta}; columnas encontradas: {list(e.columns)}")
+    t = pd.to_datetime(e[need["Created at"]])
+    t = t.dt.tz_localize(tz, ambiguous="NaT", nonexistent="shift_forward") if t.dt.tz is None else t.dt.tz_convert(tz)
+    nm, ln = pick("name", "first name"), pick("last name", "surname")
+    ps, am = pick("purchase sum"), pick("amount")
+    tpl = pick("template id", "template", contains=["template"])
+    card = pick("card id", "card number", "serial number", contains=["card"])
+    ph = e[need["Phone"]].astype(str).str.replace(r"\.0$", "", regex=True)
+    d = pd.DataFrame(dict(
+        id=range(len(e)), t=t, ev=e[need["Operation"]].astype(str).str.strip(), ph=ph,
+        nombre=((e[nm].fillna("").astype(str) if nm else "") + " " + (e[ln].fillna("").astype(str) if ln else "")).str.replace(r"\s+", " ", regex=True).str.strip() if nm or ln else "",
+        purchaseSum=pd.to_numeric(e[ps], errors="coerce").fillna(0) if ps else 0.0,
+        amount=pd.to_numeric(e[am], errors="coerce").fillna(0) if am else 0.0,
+        templateId=e[tpl] if tpl else None,
+        cardId=e[card].astype(str) if card else ph))
+    return d.dropna(subset=["t"])
+
+
+def modo_ligero(x, T):
+    """Sin transacciones: usa los conteos RFM que Boomerang ya calcula (con la configuración actual de la cuenta)."""
+    raw = json.load(open(x.segmentos))
+    if isinstance(raw, list) and raw and isinstance(raw[0], dict) and "text" in raw[0]:
+        raw = json.loads(raw[0]["text"])
+    cnt = {s["name"]: s.get("customersCount", 0) for s in (raw.get("items", []) if isinstance(raw, dict) else raw)}
+    r = [int(v) for v in x.rangos.split(",")]
+    tiers = sorted(int(t) for t in x.tiers.split(",") if t.strip())
+    ref = tiers[1] if len(tiers) >= 2 else (tiers[0] if tiers else 6)
+    fmid = max(3, math.ceil(ref / 2))
+    nombres = [["Nuevos recientes", "Repetidores activos", "Fans activos"]] + [[f"{COLS_ES[j]} {ROWS_ES[i]}" for j in range(3)] for i in (1, 2)]
+    grid = [[dict(key=f"r{i}f{j}", nombre=nombres[i][j], clientes=int(cnt.get(BOOMERANG[i][j], 0)), boomerang=BOOMERANG[i][j]) for j in range(3)] for i in range(3)]
+    cand = [c for row in grid[1:] for c in row if c["clientes"] > 0]
+    out = dict(modo="ligero", fuente="segmentos", negocio=x.negocio, company_id=x.company_id, template_id=x.template_id,
+               fecha_corte=str(pd.Timestamp(x.today).date() if x.today else pd.Timestamp.now().date()),
+               clientes_rfm=int(sum(c["clientes"] for row in grid for c in row)), tarjetas_instaladas=int(cnt.get("LoyaltyCardStatusInstalled", 0)),
+               sin_estrenar=None, sin_estrenar_tarjetas=[], retencion={}, regreso_dias={},
+               rangos=dict(recencia=[[0, r[0]], [r[0] + 1, r[1]], [r[1] + 1, r[2]]], frecuencia=[[1, 1], [2, fmid], [fmid + 1, None]], inactivo_despues=r[2]),
+               cuadricula=grid, inactivos=int(cnt.get("RfmInactive", 0)), urgentes=[c["key"] for c in sorted(cand, key=lambda c: -c["clientes"])[:3]],
+               tarjeta=T, sugerencias_config=sugerencias(T, [], 100), cumpleanos_mes=int(cnt.get("CommunicationBirthdaysCurrentMonth", 0)),
+               warnings=["modo ligero: sin transacciones no hay retención, días de regreso, alertas ni horas pico",
+                         "los conteos son los de la configuración RFM actual de la cuenta, no los de los rangos propuestos (rangos estándar por giro)"])
+    json.dump(out, open(x.out, "w"), ensure_ascii=False, indent=1)
+    s = {k: out[k] for k in ["negocio", "modo", "clientes_rfm", "tarjetas_instaladas", "rangos", "inactivos", "urgentes", "sugerencias_config", "warnings"]}
+    s["cuadricula"] = [[f'{c["nombre"]}: {c["clientes"]}' for c in row] for row in grid]
+    s["tarjeta"] = {k: v for k, v in T.items() if k != "resena"} | {"resena": {k: v for k, v in T["resena"].items() if k != "link"}}
+    print(json.dumps(s, ensure_ascii=False, indent=1))
+
+
 def main():
     a = argparse.ArgumentParser()
-    a.add_argument("--ops", nargs="+", required=True)
+    a.add_argument("--ops", nargs="*", default=[], help="archivos guardados de list_operations")
+    a.add_argument("--excel", default="", help="Excel de transacciones del Agency View (cuentas con historial largo)")
+    a.add_argument("--segmentos", default="", help="salida de list_segments: modo ligero, sin transacciones")
+    a.add_argument("--rangos", default="10,21,45", help="recencia por defecto en modo ligero o con pocos datos")
     a.add_argument("--out", required=True)
     a.add_argument("--negocio", required=True)
     a.add_argument("--company-id", type=int)
@@ -125,13 +191,22 @@ def main():
     if not x.min and T.get("minimo"):
         x.min = float(T["minimo"])
 
-    d = pd.DataFrame(load_ops(x.ops))
-    if d.empty:
-        sys.exit("Sin operaciones: revisa los archivos de --ops")
-    d["t"] = pd.to_datetime(d.createdAt, utc=True).dt.tz_convert(x.tz)
-    d["ev"] = d.eventName.str.strip()
-    d["ph"] = d.customer.apply(lambda c: (c or {}).get("phone"))
-    d["nombre"] = d.customer.apply(lambda c: " ".join(filter(None, [((c or {}).get("firstName") or "").strip(), ((c or {}).get("surname") or "").strip()])))
+    if x.excel:
+        d = load_excel(x.excel, x.tz)
+        fuente = "excel"
+    elif x.ops:
+        d = pd.DataFrame(load_ops(x.ops))
+        if d.empty:
+            sys.exit("Sin operaciones: revisa los archivos de --ops")
+        d["t"] = pd.to_datetime(d.createdAt, utc=True).dt.tz_convert(x.tz)
+        d["ev"] = d.eventName.str.strip()
+        d["ph"] = d.customer.apply(lambda c: (c or {}).get("phone"))
+        d["nombre"] = d.customer.apply(lambda c: " ".join(filter(None, [((c or {}).get("firstName") or "").strip(), ((c or {}).get("surname") or "").strip()])))
+        fuente = "api"
+    elif x.segmentos:
+        return modo_ligero(x, T)
+    else:
+        sys.exit("Falta --ops, --excel o --segmentos")
     now = pd.Timestamp(x.today, tz=x.tz) + pd.Timedelta(hours=12) if x.today else pd.Timestamp.now(tz=x.tz)
 
     excl = {p for p in ([x.owner_phone] + x.exclude.split(",")) if p}
@@ -165,11 +240,12 @@ def main():
     # ---------- Rangos propuestos ----------
     warn = []
     hist_days = int((now - v.t.min()).days) if len(v) else 0
-    if len(gaps) >= 8:
-        r1 = int(min(21, max(7, math.ceil(gaps.quantile(0.9)))))
+    if x.rangos != "10,21,45" or len(gaps) < 8:
+        r1 = int(x.rangos.split(",")[0])
+        if len(gaps) < 8:
+            warn.append(f"pocos clientes que regresaron (<8): rangos de recencia por defecto {x.rangos}")
     else:
-        r1 = 10
-        warn.append("pocos clientes que regresaron (<8): rangos de recencia por defecto 10/21/45")
+        r1 = int(min(21, max(7, math.ceil(gaps.quantile(0.9)))))
     r2 = 2 * r1 + 1
     r3 = max(45, 2 * r2 + 3)
     tiers = sorted(int(t) for t in x.tiers.split(",") if t.strip())
@@ -211,6 +287,7 @@ def main():
         warn.append("el telefono del dueno no aparece en las operaciones")
     rec = d[d.ev.str.startswith("Rewards")]
     out = dict(
+        modo="completo", fuente=fuente,
         negocio=x.negocio, company_id=x.company_id, template_id=x.template_id, fecha_corte=str(now.date()),
         historial_dias=hist_days, primera_visita=str(v.t.min().date()) if len(v) else None,
         visitas=int(len(v)), ingresos=float(v.purchaseSum.sum()), ticket=float(v.purchaseSum.mean()) if len(v) else 0,

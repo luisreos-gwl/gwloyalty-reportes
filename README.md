@@ -12,3 +12,6 @@ Scripts que usan las skills `analisis-rfm-gwl` y `activar-automatizaciones-gwl` 
 - `rfm/build_plan.py rfm.json copy.json plan.md [url_laminas]` -> plan que lee la skill de activación.
 
 Este repositorio es público: aquí solo va código. Nunca subas exports, JSON de clientes, planes ni reportes.
+
+# Reporte mensual con ventana de 30 días
+`python3 analyze.py export.xlsx <AAAA-MM-DD> <base> "<Negocio>" m.json`: el periodo son los 30 días anteriores a la fecha del reporte (el "Día del mes" del calendario de Conta). La base es el ingreso devengado estimado (columna O). Compara solo contra periodos de 30 días que el historial cubre completos: con 0 no hay comparación, con 1 no hay promedio, con 2 o 3 el promedio es de esos periodos. `AAAA-MM` sigue funcionando para el mes calendario.

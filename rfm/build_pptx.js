@@ -136,7 +136,7 @@ const tarjeta = A.tarjeta || {};
   const s = pres.addSlide(); s.background = { color: WHITE }; s._fg = INK;
   logo(s, "logo_tinta.png"); counter(s, 3, false);
   title(s, "Lo que necesitamos", "que apruebes", FOREST, 156, 64);
-  text(s, "Nosotros lo configuramos. Tu equipo solo escanea como siempre.", { x: 60, y: 300, w: 960, h: 40, size: 26, color: GREY });
+  text(s, "Nosotros lo configuramos. Tu equipo solo escanea como siempre.", { x: 60, y: 318, w: 960, h: 40, size: 26, color: GREY });
   const env = C.envios || {}, aud = [];
   if (A.sin_estrenar && env.sin_estrenar) aud.push(`a las ${A.sin_estrenar} tarjetas sin estrenar`);
   const nEnf = ["r1f0", "r1f1", "r1f2", "r2f0", "r2f1", "r2f2"].reduce((t, k) => t + (cells[k].clientes || 0), 0);
@@ -145,7 +145,7 @@ const tarjeta = A.tarjeta || {};
   const steps = [[`Ajustar los grupos a ${A.negocio}`, `${rec[0][0]}–${rec[0][1]}, ${rec[1][0]}–${rec[1][1]} y ${rec[2][0]}–${rec[2][1]} días · 1, 2–${fr[1][1]} y ${fr[2][0]}+ visitas`]];
   if (aud.length) { const t = aud.join(" y "); steps.push([`${aud.length} envío${aud.length > 1 ? "s únicos" : " único"}`, (t[0].toUpperCase() + t.slice(1) + (C.cuando ? `, ${C.cuando}` : "")).replace(/\.$/, "") + "."]); }
   steps.push([`Activar ${nAut} mensajes automáticos`, "Uno por grupo: cada cliente recibe el suyo al entrar"]);
-  let y = 368;
+  let y = 384;
   steps.forEach(([t, sub], k) => {
     box(s, { x: 60, y, w: 56, h: 56, radius: 28, fill: INK });
     text(s, String(k + 1), { x: 60, y, w: 56, h: 56, size: 26, bold: true, color: WHITE, align: "center", valign: "middle" });

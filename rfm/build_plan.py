@@ -48,7 +48,7 @@ if env.get("enfriandose"):
 for k, x in dec.items():
     if k == "regalo":
         x.setdefault("accrualUnit", unidad)
-plan = dict(version=2, tipo_tarjeta=T.get("tipo"), sugerencias_config=A.get("sugerencias_config", []), negocio=A["negocio"], company_id=A["company_id"], template_id=A["template_id"], fecha_analisis=A["fecha_corte"],
+plan = dict(version=2, modo=A.get("modo", "completo"), tipo_tarjeta=T.get("tipo"), sugerencias_config=A.get("sugerencias_config", []), negocio=A["negocio"], company_id=A["company_id"], template_id=A["template_id"], fecha_analisis=A["fecha_corte"],
             laminas=URL, rangos=R, conteo_esperado={k: c["clientes"] for k, c in cells.items()} | {"inactivo": A["inactivos"]},
             mapeo_segmentos="inferido: verificar por conteos con list_segments antes de crear nada",
             cuando=C.get("cuando", ""), envios_unicos=unicos, automatizaciones=autom, decisiones=dec)
@@ -56,6 +56,7 @@ plan = dict(version=2, tipo_tarjeta=T.get("tipo"), sugerencias_config=A.get("sug
 L = [f"# Plan RFM · {A['negocio']}", "",
      f"Análisis del {A['fecha_corte']} · company_id {A['company_id']} · tarjeta {A['template_id']}" + (f" · láminas: {URL}" if URL else ""), "",
      "## Estado", "- [ ] El dueño aprobó la propuesta", "- [ ] Rangos aplicados a mano en Boomerang (Ajustes → RFM)", "- [ ] Decisiones contestadas (abajo)", "",
+     *(["> Modo ligero: los conteos son de la configuración RFM actual de la cuenta; al aplicar los rangos nuevos van a cambiar.", ""] if A.get("modo") == "ligero" else []),
      "## Rangos a aplicar en Ajustes → RFM",
      f"- Recencia: {R['recencia'][0][0]}–{R['recencia'][0][1]} / {R['recencia'][1][0]}–{R['recencia'][1][1]} / {R['recencia'][2][0]}–{R['recencia'][2][1]} días",
      f"- Frecuencia: 1 / 2–{R['frecuencia'][1][1]} / {R['frecuencia'][2][0]}+ visitas", "",

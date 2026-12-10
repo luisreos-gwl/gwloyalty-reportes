@@ -16,7 +16,7 @@ Pide también fecha para los envíos únicos si el plan solo dice "lunes o marte
 
 ## 2. Verificar la cuenta
 1. `impersonate_company` con `company_id` y `whoami` (el nombre debe coincidir con `negocio`).
-2. `list_segments`: compara el `customersCount` de cada `rfmSegmentName` del plan con `conteo_esperado`. Pasaron días desde el análisis, así que acepta diferencias chicas (±max(3, 25%)). El total de los 9 grupos debe parecerse al total esperado.
+2. `list_segments`. Si el plan dice `"modo": "ligero"`, sus conteos son de la configuración vieja: no compares celda por celda; solo confirma que existan los `rfmSegmentName` del plan y que el total de los 9 grupos se parezca al del plan, y avisa al CS que el mapeo no se pudo verificar por conteos. Si no, compara el `customersCount` de cada `rfmSegmentName` del plan con `conteo_esperado`. Pasaron días desde el análisis, así que acepta diferencias chicas (±max(3, 25%)). El total de los 9 grupos debe parecerse al total esperado.
    - Si el total no cuadra → los rangos no están aplicados o son otros: detente y díselo al CS.
    - Si el total cuadra pero dos celdas parecen intercambiadas, el mapeo inferido está mal en esas celdas: muéstralo y pide al CS que confirme en Ajustes → RFM qué nombre ve en cada lugar. No crees esas automatizaciones hasta tenerlo.
 3. `list_workflows`: si ya hay workflows "RFM · …" de este plan, no los dupliques; pregunta si se reemplazan.

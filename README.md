@@ -6,7 +6,9 @@ Scripts que usa la skill `reporte-mensual-gw-loyalty`.
 # Análisis RFM (carpeta `rfm/`)
 Scripts que usan las skills `analisis-rfm-gwl` y `activar-automatizaciones-gwl` (copia de las skills en `rfm/skills/`).
 - `rfm/analyze_rfm.py --ops <archivos list_operations> --out rfm.json --negocio ... [--tiers 2,6,9 --min 99 --owner-phone ...]` -> retención, regreso, alertas, rangos RFM propuestos y cuadrícula.
-- `rfm/build_canvas.py rfm.json copy.json <carpeta> <logo_blanco_url> <logo_tinta_url>` -> 3 láminas 1080x1350 para el lienzo de diseño.
+- `rfm/analyze_rfm.py` acepta `--excel <export del Agency View>` (cuentas con historial largo) o `--segmentos <list_segments>` (modo ligero, sin transacciones).
+- `rfm/build_pptx.js rfm.json copy.json Propuesta.pptx` -> 3 láminas 1080x1350 en PPTX con el estilo de los reportes (luego soffice -> PDF y pdftoppm -> PNG).
+- `rfm/build_canvas.py` (versión anterior, para el lienzo de diseño; ya no la usa la skill).
 - `rfm/build_plan.py rfm.json copy.json plan.md [url_laminas]` -> plan que lee la skill de activación.
 
 Este repositorio es público: aquí solo va código. Nunca subas exports, JSON de clientes, planes ni reportes.

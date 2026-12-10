@@ -1,8 +1,12 @@
 const pptxgen = require("pptxgenjs");
 const D = JSON.parse(require("fs").readFileSync(process.argv[3] || "metrics.json","utf8"));
 const money = (n) => "$" + Math.round(n).toLocaleString("en-US");
-const pct = (a, b) => Math.round(((a - b) / b) * 100);
-const arrow = (a, b) => (Math.abs(a - b) / b < 0.01 ? "≈" : a > b ? "▲" : "▼");
+const pct = (a, b) => (b == null || b === 0 ? null : Math.round(((a - b) / b) * 100));
+const arrow = (a, b) => (b == null || b === 0 ? "" : Math.abs(a - b) / b < 0.01 ? "≈" : a > b ? "▲" : "▼");
+const HAS_PREV = D.n_prev == null ? true : D.n_prev >= 1, HAS_AVG = D.n_prev == null ? true : D.n_prev >= 2;
+const PER = D.unidad === "periodo";
+const VS = PER ? "vs 30 días ant." : "vs mes anterior";
+const cmp = (a, b) => (HAS_PREV && pct(a, b) != null ? arrow(a, b) + " " + Math.abs(pct(a, b)) + "% " + VS : PER ? "primer periodo" : "primer mes");
 const MES = D.mes_label;
 const AGENDA = "https://calendar.google.com/calendar/u/0/appointments/schedules/AcZssZ2Y2mHbXK6jK_EHNdrOq764-Zwt0vF6LvMCcMYQY-MkNA6eAmurZ_ypamPolruRobVqcBJrD6q_";
 const WA = "https://api.whatsapp.com/message/GJ45VRAUFEHIG1?autoload=1&app_absent=0";
@@ -18,7 +22,8 @@ const REF = ["Invita a tus mejores clientes a recomendarte", "Los referidos son 
 const REC = ["Revisa que tu recompensa sea alcanzable", "Si casi nadie la canjea, puede estar muy lejos o poco visible.", "Video 1.1 · Define tu estrategia"];
 const EQ = ["Refuerza cómo ofrecen la tarjeta en caja", "Un buen pitch en el mostrador trae más registros.", "Video 2.1 · Lanza tu programa"];
 let FX;
-if (dNew <= -15) FX = { find: "Llegaron " + D.nuevos + " clientes nuevos, " + Math.abs(dNew) + "% menos que en " + D.mes_prev + (dCan <= -15 ? ", y los canjes bajaron " + Math.abs(dCan) + "%." : "."), hook: "Tus clientes nuevos bajaron " + Math.abs(dNew) + "% vs " + D.mes_prev + ". Te muestro cómo recuperarlos.", sug: [PUSH, REF] };
+if (!HAS_PREV) FX = { find: "Este es tu primer " + (PER ? "periodo de 30 días" : "mes") + " con la tarjeta: llegaron " + D.nuevos + " clientes nuevos en " + D.visitas + " visitas.", hook: "Ya tienes tu base de clientes. Te muestro cómo sumar más el próximo " + (PER ? "periodo" : "mes") + ".", sug: [REF, PUSH] };
+else if (dNew <= -15) FX = { find: "Llegaron " + D.nuevos + " clientes nuevos, " + Math.abs(dNew) + "% menos que en " + D.mes_prev + (dCan <= -15 ? ", y los canjes bajaron " + Math.abs(dCan) + "%." : "."), hook: "Tus clientes nuevos bajaron " + Math.abs(dNew) + "% vs " + D.mes_prev + ". Te muestro cómo recuperarlos.", sug: [PUSH, REF] };
 else if (dCan <= -15) FX = { find: "Los canjes bajaron " + Math.abs(dCan) + "% vs " + D.mes_prev + " (" + cfmt(D.canje) + " este mes).", hook: "Tus canjes bajaron " + Math.abs(dCan) + "%. Revisemos si tu recompensa está bien calibrada.", sug: [REC, PUSH] };
 else if (dIng <= -15) FX = { find: "Tus ingresos de lealtad bajaron " + Math.abs(dIng) + "% vs " + D.mes_prev + ".", hook: "Tus ingresos bajaron " + Math.abs(dIng) + "% vs " + D.mes_prev + ". Veamos qué lo movió y cómo recuperarlo.", sug: [PUSH, EQ] };
 else FX = { find: "Todo se mantiene estable vs " + D.mes_prev + ": hay espacio para crecer con más clientes nuevos.", hook: "Tu programa va estable. Te muestro cómo sumar más clientes nuevos el próximo mes.", sug: [REF, PUSH] };
@@ -96,7 +101,7 @@ function topRow(slide, n, tag, dark) {
   s.background = { color: INK };
   logo(s, LOGO_WHITE, WHITE);
   text(s, "01 / 05", { x: 820, y: 88, w: 200, h: 30, size: 22, font: FM, color: MUTED_DARK, align: "right", valign: "middle", cs: 1.3 });
-  pill(s, "REPORTE MENSUAL · " + MES, { x: 60, y: 150, w: 520, h: 48, size: 20, color: WHITE, line: WHITE, lt: 82 });
+  pill(s, "REPORTE MENSUAL · " + MES, { x: 60, y: 150, w: PER ? 640 : 520, h: 48, size: 20, color: WHITE, line: WHITE, lt: 82 });
   text(s, D.cliente, { x: 60, y: 218, w: 960, h: 44, size: 34, bold: true, color: WHITE, valign: "middle" });
 
  text(s, "RETORNO A LA INVERSIÓN DE LEALTAD", { x: 60, y: 292, w: 960, h: 34, size: 26, font: FM, color: MUTED_DARK, valign: "middle", cs: 1.3 });
@@ -104,10 +109,10 @@ text(s, Math.round(D.roi_rep) + "x", { x: 60, y: 336, w: 430, h: 210, size: 170,
 text(s, "Generaste " + Math.round(D.roi_rep) + "x con ingresos de clientes leales", { x: 500, y: 372, w: 520, h: 140, size: 40, color: WHITE, valign: "middle", lh: 1.1 });
 
   const tiles = [
-    ["CLIENTES REGISTRADOS", D.clientes.toLocaleString("en-US"), "▲ +" + D.nuevos + " este mes"],
-    ["INGRESOS DE LEALTAD (MES)", money(D.ing), money(D.acum) + " acumulado"],
-    ["TICKET PROMEDIO", money(D.ticket), arrow(D.ticket, D.ticket_prev) + " " + Math.abs(pct(D.ticket, D.ticket_prev)) + "% vs mes anterior"],
-    [CLABEL, cfmt(D.canje), CM === "both" ? "+ " + money(D.canje_desc) + " en descuentos" : arrow(D.canje, D.canje_prev) + " " + Math.abs(pct(D.canje, D.canje_prev)) + "% vs mes anterior"],
+    ["CLIENTES REGISTRADOS", D.clientes.toLocaleString("en-US"), "▲ +" + D.nuevos + (PER ? " en 30 días" : " este mes")],
+    [PER ? "INGRESOS DE LEALTAD (30 DÍAS)" : "INGRESOS DE LEALTAD (MES)", money(D.ing), money(D.acum) + " acumulado"],
+    ["TICKET PROMEDIO", money(D.ticket), cmp(D.ticket, D.ticket_prev)],
+    [CLABEL, cfmt(D.canje), CM === "both" ? "+ " + money(D.canje_desc) + " en descuentos" : cmp(D.canje, D.canje_prev)],
     ["MEJOR CLIENTE · GASTO", money(D.mejor_gasto.gasto), D.mejor_gasto.nombre],
     ["MEJOR CLIENTE · VISITAS", D.mejor_visitas.n + " visitas", D.mejor_visitas.nombre],
   ];
@@ -135,18 +140,19 @@ text(s, "Generaste " + Math.round(D.roi_rep) + "x con ingresos de clientes leale
   text(s, [
     { text: "ASÍ VAS ", options: { color: INK } },
     { text: "FRENTE", options: { color: FOREST, breakLine: true } },
-    { text: "A MESES ANTERIORES", options: { color: INK } },
+    { text: PER ? "A PERIODOS ANTERIORES" : "A MESES ANTERIORES", options: { color: INK } },
   ], { x: 60, y: 160, w: 960, h: 150, size: 60, bold: true, lh: 1.05 });
 
   // encabezados de columna
   const cx = [540, 700, 850]; const cw = [170, 140, 150];
-  ["ESTE MES", "MES ANT.", "PROM. 3 M."].forEach((h, i) => text(s, h, { x: cx[i], y: 352, w: cw[i], h: 28, size: 20, font: FM, color: GREY, align: "right", cs: 1.0 }));
+  (PER ? ["ÚLT. 30 D.", "30 D. ANT.", "PROM. " + D.n_prev + " P."] : ["ESTE MES", "MES ANT.", "PROM. " + (D.n_prev || 3) + " M."]).forEach((h, i) => (i === 0 || (i === 1 && HAS_PREV) || (i === 2 && HAS_AVG)) && text(s, h, { x: cx[i], y: 352, w: cw[i], h: 28, size: 20, font: FM, color: GREY, align: "right", cs: 1.0 }));
   const A2 = (x, y) => arrow(x, y);
+  const nz = (v, f) => (v == null ? "" : f(v));
   const rows = [
-    ["Clientes nuevos", String(D.nuevos), String(D.nuevos_prev), String(Math.round(D.nuevos_avg)), A2(D.nuevos, D.nuevos_prev)],
-    ["Ingresos de lealtad", money(D.ing), money(D.ing_prev), money(D.ing_avg), A2(D.ing, D.ing_prev)],
-    ["Ticket promedio", money(D.ticket), money(D.ticket_prev), money(D.ticket_avg), A2(D.ticket, D.ticket_prev)],
-    [CROW, cfmt(D.canje), cfmt(D.canje_prev), cfmt(D.canje_avg), A2(D.canje, D.canje_prev)],
+    ["Clientes nuevos", String(D.nuevos), nz(D.nuevos_prev, String), nz(D.nuevos_avg, (x) => String(Math.round(x))), A2(D.nuevos, D.nuevos_prev)],
+    ["Ingresos de lealtad", money(D.ing), nz(D.ing_prev, money), nz(D.ing_avg, money), A2(D.ing, D.ing_prev)],
+    ["Ticket promedio", money(D.ticket), nz(D.ticket_prev, money), nz(D.ticket_avg, money), A2(D.ticket, D.ticket_prev)],
+    [CROW, cfmt(D.canje), nz(D.canje_prev, cfmt), nz(D.canje_avg, cfmt), A2(D.canje, D.canje_prev)],
   ];
   rows.forEach((r, i) => {
     const y = 392 + i * (120 + 14);
@@ -157,18 +163,22 @@ text(s, "Generaste " + Math.round(D.roi_rep) + "x con ingresos de clientes leale
     text(s, r[2], { x: cx[1], y, w: cw[1], h: 120, size: 30, color: GREY, align: "right", valign: "middle" });
     text(s, r[3], { x: cx[2], y, w: cw[2] - 20, h: 120, size: 30, color: GREY, align: "right", valign: "middle" });
   });
-  text(s, "Ingresos " + (D.ing >= D.ing_prev ? "+" : "") + pct(D.ing, D.ing_prev) + "% vs " + D.mes_prev + "; clientes nuevos " + pct(D.nuevos, D.nuevos_prev) + "%.", { x: 60, y: 960, w: 960, h: 44, size: 30, color: INK, valign: "middle" });
+  const resumen = !HAS_PREV ? "Es tu primer " + (PER ? "periodo" : "mes") + ": desde el próximo reporte verás la comparación."
+    : "Ingresos " + (pct(D.ing, D.ing_prev) >= 0 ? "+" : "") + pct(D.ing, D.ing_prev) + "% vs " + D.mes_prev + "; clientes nuevos " + (pct(D.nuevos, D.nuevos_prev) ?? 0) + "%.";
+  text(s, resumen, { x: 60, y: 960, w: 960, h: 44, size: 30, color: INK, valign: "middle" });
 
   // ROI acumulado (barras con rectángulos nativos)
   box(s, { x: 60, y: 1030, w: 960, h: 170, radius: 30, fill: WHITE, line: INK, lt: 90, name: "card-roi" });
   text(s, "RETORNO A LA INVERSIÓN DE LEALTAD", { x: 90, y: 1052, w: 560, h: 26, size: 19, font: FM, color: GREY, cs: 1.0 });
 text(s, Math.round(D.roi_rep) + "x", { x: 90, y: 1078, w: 250, h: 84, size: 66, bold: true, color: FOREST, valign: "middle", cs: -2 });
 text(s, "con ingresos de clientes leales", { x: 90, y: 1160, w: 420, h: 30, size: 24, color: GREY, valign: "middle" });
-  const vals = Object.values(D.rep_mes), months = Object.keys(D.rep_mes).map((k) => ["E","F","M","A","M","J","J","A","S","O","N","D"][parseInt(k.slice(5), 10) - 1]);
+  const keys = Object.keys(D.rep_mes), vals = Object.values(D.rep_mes);
+  const months = keys.map((k) => (/^\d{4}-\d{2}$/.test(k) ? ["E","F","M","A","M","J","J","A","S","O","N","D"][parseInt(k.slice(5), 10) - 1] : k));
+  const vmax = Math.max(1, ...vals), off = 6 - vals.length;
   vals.forEach((v, i) => {
-    const h = Math.round((v / Math.max(...vals)) * 92), x = 600 + i * 66, base = 1140;
-    box(s, { x, y: base - h, w: 40, h, radius: 8, fill: i === 5 ? INK : MINT, name: "barra-" + (i + 1) });
-    text(s, months[i], { x, y: 1146, w: 40, h: 28, size: 22, font: FM, color: GREY, align: "center", valign: "middle" });
+    const h = Math.max(2, Math.round((v / vmax) * 92)), x = 600 + (i + off) * 66, base = 1140;
+    box(s, { x, y: base - h, w: 40, h, radius: 8, fill: i === vals.length - 1 ? INK : MINT, name: "barra-" + (i + 1) });
+    text(s, months[i], { x: x - 13, y: 1146, w: 66, h: 28, size: months[i].length > 2 ? 16 : 22, font: FM, color: GREY, align: "center", valign: "middle" });
   });
   progress(s, 2, false);
 }
@@ -190,7 +200,7 @@ text(s, "con ingresos de clientes leales", { x: 90, y: 1160, w: 420, h: 30, size
   const alerts = [];
   if (D.top_big) alerts.push(["MONTO ALTO", D.top_big.fecha, "Una compra de " + money(D.top_big.monto) + ": " + Math.round(D.top_big.monto / D.mediana) + " veces tu ticket mediano (" + money(D.mediana) + ").", "Confirma con tu equipo que el monto sea correcto."]);
   if (D.top_dob) alerts.push(["POSIBLE DOBLE REGISTRO", D.top_dob.fecha, "Dos registros de " + money(D.top_dob.monto) + " en la misma tarjeta con " + Math.max(1, Math.round(D.top_dob.dt * 60)) + " segundos de diferencia.", "Revisa que no se haya escaneado dos veces."]);
-  if (!alerts.length) alerts.push(["SIN ALERTAS", "", "No encontramos montos atípicos ni registros dobles este mes.", "Sigue así: tu operación en caja se ve limpia."]);
+  if (!alerts.length) alerts.push(["SIN ALERTAS", "", "No encontramos montos atípicos ni registros dobles " + (PER ? "en estos 30 días." : "este mes."), "Sigue así: tu operación en caja se ve limpia."]);
   alerts.forEach((a, i) => {
     const y = 580 + i * (290 + 24);
     box(s, { x: 60, y, w: 960, h: 290, radius: 30, fill: CREAM, line: INK, lt: 90, name: "alerta-" + (i + 1) });

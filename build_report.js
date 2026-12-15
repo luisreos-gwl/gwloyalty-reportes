@@ -109,7 +109,7 @@ text(s, Math.round(D.roi_rep) + "x", { x: 60, y: 336, w: 430, h: 210, size: 170,
 text(s, "Generaste " + Math.round(D.roi_rep) + "x con ingresos de clientes leales", { x: 500, y: 372, w: 520, h: 140, size: 40, color: WHITE, valign: "middle", lh: 1.1 });
 
   const tiles = [
-    ["CLIENTES REGISTRADOS", D.clientes.toLocaleString("en-US"), "▲ +" + D.nuevos + (PER ? " en 30 días" : " este mes")],
+    ["CLIENTES NUEVOS" + (PER ? " (30 DÍAS)" : " (MES)"), D.nuevos.toLocaleString("en-US"), "Antes: " + D.clientes_antes.toLocaleString("en-US") + " clientes"],
     [PER ? "INGRESOS DE LEALTAD (30 DÍAS)" : "INGRESOS DE LEALTAD (MES)", money(D.ing), money(D.acum) + " acumulado"],
     ["TICKET PROMEDIO", money(D.ticket), cmp(D.ticket, D.ticket_prev)],
     [CLABEL, cfmt(D.canje), CM === "both" ? "+ " + money(D.canje_desc) + " en descuentos" : cmp(D.canje, D.canje_prev)],
@@ -157,7 +157,9 @@ text(s, "Generaste " + Math.round(D.roi_rep) + "x con ingresos de clientes leale
   rows.forEach((r, i) => {
     const y = 392 + i * (120 + 14);
     box(s, { x: 60, y, w: 960, h: 120, radius: 30, fill: WHITE, line: INK, lt: 90, name: "fila-" + (i + 1) });
-    text(s, r[0], { x: 90, y, w: 330, h: 120, size: 28, font: FM, color: INK, valign: "middle", lh: 1.1 });
+    const hist = i === 0 && D.nuevos_hist && D.nuevos_hist.length > 1;
+    text(s, r[0], { x: 90, y: hist ? y + 14 : y, w: 330, h: hist ? 56 : 120, size: 28, font: FM, color: INK, valign: "middle", lh: 1.1 });
+    if (hist) text(s, D.nuevos_hist.map((h) => h.label + " " + h.n).join(" · "), { x: 90, y: y + 72, w: 400, h: 30, size: 17, font: FM, color: GREY, valign: "middle", cs: 0.5 });
     text(s, [{ text: r[4] + " ", options: { color: FOREST, fontSize: pt(22) } }, { text: r[1], options: { color: INK, bold: true, fontSize: pt(36) } }],
       { x: cx[0] - 70, y, w: cw[0] + 70, h: 120, size: 36, align: "right", valign: "middle" });
     text(s, r[2], { x: cx[1], y, w: cw[1], h: 120, size: 30, color: GREY, align: "right", valign: "middle" });

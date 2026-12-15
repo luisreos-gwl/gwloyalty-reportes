@@ -1,4 +1,4 @@
-import pandas as pd, json, sys
+import pandas as pd, json, sys, os
 from datetime import timedelta
 # Uso: python3 analyze.py export.xlsx <AAAA-MM-DD | AAAA-MM> <base> "<Negocio>" [salida.json]
 #   AAAA-MM-DD = día en que toca el reporte: periodo = los 30 días anteriores (sin incluir ese día).
@@ -38,8 +38,17 @@ v=cut[cut.Operation=='Visit logged'].sort_values('t').copy(); v['k']=v.groupby('
 def vm(k): return v[v.p==k]
 def ing(k): return float(vm(k)['Purchase sum'].sum())
 def tick(k): x=vm(k); return float(x['Purchase sum'].mean()) if len(x) else 0
-firstp=cut.groupby('cli').p.max()   # periodo de su primer registro
-def nuevos(k): return int((firstp==k).sum())
+# Registros: primer movimiento de cada teléfono. Si FULL_EXCEL está definido (Excel con historial completo),
+# se usa solo para saber quién es nuevo; las ventas siguen saliendo del Excel principal.
+FULL=os.environ.get('FULL_EXCEL')
+if FULL:
+    df=pd.read_excel(FULL); df['t']=pd.to_datetime(df['Created at']); df['cli']=df.Phone.astype(str)
+else: df=d
+firstt=df[df.t<FIN].groupby('cli').t.min()
+def nuevos(k): return int(((firstt>=start(k))&(firstt<end(k))).sum())
+clientes_antes=int((firstt<start(0)).sum())
+def lbl(k): return MES3[(M-k).month-1] if len(corte)==7 else f"{start(k).day} {MES3[start(k).month-1]}"
+nuevos_hist=[dict(label=lbl(k),n=nuevos(k)) for k in range(n_prev,-1,-1)]
 cashmask=d.Operation.str.contains('cashback',case=False)&d.Operation.str.contains('redeem|spent|used|withdraw',case=False)
 def cash(k):
     x=cut[(cut.p==k)&((cut.Operation=='Points redeemed')|cashmask.reindex(cut.index))]; return float(x.Amount.sum())
@@ -71,6 +80,7 @@ out=dict(cliente=cliente,corte=corte,unidad=unidad,mes=corte,mes_label=label,mes
  ing=ing(0),ing_prev=prev(ing),ing_avg=avg(ing),acum=tot_acum,rep_acum=rep_acum,
  roi_rep=rep_acum/pagado,roi_tot=tot_acum/pagado,rep_mes=rep_mes,
  nuevos=nuevos(0),nuevos_prev=prev(nuevos),nuevos_avg=avg(nuevos),
+ nuevos_hist=nuevos_hist,clientes_antes=clientes_antes,clientes_total=clientes_antes+nuevos(0),
  clientes=int(v.cli.nunique()),activos=int(o.cli.nunique()),
  ticket=tick(0),ticket_prev=prev(tick),ticket_avg=avg(tick),
  canje_mode=MODE,canje=prim(0),canje_prev=prev(prim),canje_avg=avg(prim),canje_cash=cash(0),canje_desc=desc(0),canje_n=cnt(0),canjes=canjes(0),canjes_prev=prev(canjes),canjes_avg=avg(canjes),
